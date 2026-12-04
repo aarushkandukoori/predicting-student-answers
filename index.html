@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Do a Student's Past Answers on a Topic Predict Their Next One? | Aarush Kandukoori</title>
+  <meta name="description" content="An independent study at Carnegie Mellon University. We compare simple averages, question difficulty, PFA and BKT for guessing a student's next quiz answer, on 1.38 million Eedi math answers and a Python course.">
+  <meta name="author" content="Aarush Kandukoori">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://aarushkandukoori.github.io/predicting-student-answers/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Do a Student's Past Answers on a Topic Predict Their Next One?">
+  <meta property="og:description" content="Simple averages, question difficulty, PFA and BKT, tested on 1.38 million math answers. 15-591 Independent Study, Carnegie Mellon University.">
+  <meta property="og:url" content="https://aarushkandukoori.github.io/predicting-student-answers/">
+  <meta property="og:image" content="https://aarushkandukoori.github.io/predicting-student-answers/img/social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#title">Skip to the article</a>
+<div class="progress" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <a class="topbar__title" href="#title">Predicting a student's next answer</a>
+  <span class="topbar__section" id="topbar-section" aria-hidden="true"></span>
+  <button class="topbar__contents" type="button" popovertarget="toc-pop">Contents</button>
+</header>
+
+<nav class="toc-pop" id="toc-pop" popover aria-label="Contents menu">
+  <p class="toc-pop__title">Contents</p>
+  <ol class="toc-pop__list">
+    <li><a href="#why">Why predict the next answer?</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#brier">Scoring a guess</a></li>
+    <li><a href="#simple">Three simple models</a></li>
+    <li><a href="#questions">Questions differ</a></li>
+    <li><a href="#paper">PFA and BKT, two standard models</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#combining">Combining question difficulty with PFA and BKT</a></li>
+    <li><a href="#python">A second dataset - a Python course</a></li>
+    <li data-further hidden><a href="#further">Pushing further</a></li>
+    <li><a href="#meaning">What it means</a></li>
+  </ol>
+  <ul class="toc-pop__list">
+    <li><a href="#appendix">Appendix</a></li>
+    <li><a href="#downloads">Downloads and references</a></li>
+  </ul>
+</nav>
+
+<main id="main">
+<article class="article">
+
+  <!-- ============ Title block ============ -->
+  <header class="grid title-block">
+    <p class="kicker l-body">Independent study, Fall 2026</p>
+    <h1 class="l-body" id="title" tabindex="-1">Do a Student's Past Answers on a Topic Predict Their Next One?</h1>
+    <p class="dek l-body">We compare ways to estimate what a student knows on each topic, using their next quiz answer as the check.</p>
+
+    <figure class="l-page hero-figure" id="fig-hero">
+      <div class="hero-field" id="hero-field">
+        <svg class="hero-svg" role="img" aria-labelledby="hero-caption-text"></svg>
+      </div>
+      <figcaption>
+        <span class="fig-num">Figure 1.</span>
+        <span id="hero-caption-text">Forty real students from the Eedi math data, one row each, and their first <span id="hero-count">80</span> answers in time order. A filled dot is a right answer, an open dot a wrong one. From the dots so far in a row, can we guess the next one?</span>
+        <button class="text-button" type="button" id="hero-replay" hidden>Replay</button>
+      </figcaption>
+    </figure>
+
+    <p class="byline l-page"><span class="nowrap">Aarush Kandukoori</span> | <span class="nowrap">Advisor - Dr. Chris Bogart</span> | <span class="nowrap">15-591 Independent Study, Fall 2026</span> | School of Computer Science, Carnegie Mellon University</p>
+  </header>
+
+  <!-- ============ Short answer ============ -->
+  <section class="grid" id="answer">
+    <div class="answer-box l-body">
+      <h2 class="answer-box__title" id="answer-title">The short answer</h2>
+      <p><strong>Yes, once they're blended with the class average.</strong> Adding a student's past answers on a topic to that topic's class average cut the error (Brier score) from 0.2443 to 0.2216.</p>
+      <p><strong>The best model also used question difficulty.</strong> Swapping the topic's class average for each question's class average brought the error down to 0.2081. On their own, the models that let skill grow with practice (PFA and BKT) did slightly worse than the simple blend. Once they also knew how hard each question was, they did best in the main study (0.2042 and 0.2045).</p>
+      <p>On a second dataset, from a Python course, question difficulty helped every model again, and PFA beat the simple blend there (<span class="nowrap">p = 0.022</span>).</p>
+    </div>
+  </section>
+
+  <nav class="grid toc" id="contents" aria-labelledby="contents-title">
+    <div class="l-body toc__lists">
+      <h2 class="toc__title" id="contents-title">Contents</h2>
+      <ol class="toc__list">
+        <li><a href="#why">Why predict the next answer?</a></li>
+        <li><a href="#data">The data</a></li>
+        <li><a href="#brier">Scoring a guess</a></li>
+        <li><a href="#simple">Three simple models</a></li>
+        <li><a href="#questions">Questions differ</a></li>
+        <li><a href="#paper">PFA and BKT, two standard models</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#combining">Combining question difficulty with PFA and BKT</a></li>
+        <li><a href="#python">A second dataset - a Python course</a></li>
+        <li data-further hidden><a href="#further">Pushing further</a></li>
+        <li><a href="#meaning">What it means</a></li>
+      </ol>
+      <ul class="toc__extra">
+        <li><a href="#appendix">Appendix</a></li>
+        <li><a href="#downloads">Downloads and references</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ============ 1. Why ============ -->
+  <section class="grid chapter" id="why" tabindex="-1">
+    <h2 class="l-body" id="why-title"><span class="chapter-num"></span>Why predict the next answer?</h2>
+    <p class="l-body">A good tutor keeps a rough picture of what each student knows right now. Which topics are solid? Which ones need another example? An app could do the same. If it kept a running estimate of what each learner knows, on broad topics and on narrow learning objectives, then someday every student could get help made for them. That is the goal Dr. Chris Bogart set for this project.</p>
+    <aside class="note">
+      <p><b>Learning objective (LO)</b> - a narrow topic, like Adding and Subtracting Negative Numbers. Each question in our data is tagged with one.</p>
+    </aside>
+    <p class="l-body">We can't look inside a student's head, so we need a check. The check is simple: if a model knows where a student stands, it should guess their next answer well. So every model on this page does one job. Before each answer, it guesses the chance that the student gets it right. Then it sees the real answer and updates.</p>
+
+    <figure class="l-body figure reveal" id="fig-loop">
+      <svg class="loop-svg loop-svg--wide" viewBox="0 0 720 250" role="img" aria-labelledby="loop-caption">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f4e49"/>
+          </marker>
+        </defs>
+        <g class="loop-box"><rect x="10" y="80" width="150" height="76" rx="8"/><text class="loop-main" x="85" y="112" text-anchor="middle">Earlier answers</text><text class="loop-sub" x="85" y="134" text-anchor="middle">on this LO</text></g>
+        <g class="loop-box"><rect x="200" y="80" width="140" height="76" rx="8"/><text class="loop-main" x="270" y="112" text-anchor="middle">Model</text><text class="loop-sub" x="270" y="134" text-anchor="middle">averages, PFA, BKT</text></g>
+        <g class="loop-box loop-box--guess"><rect x="380" y="80" width="150" height="76" rx="8"/><text class="loop-main" x="455" y="112" text-anchor="middle">Guess</text><text class="loop-sub" x="455" y="134" text-anchor="middle">73% chance right</text></g>
+        <g class="loop-box"><rect x="570" y="80" width="140" height="76" rx="8"/><text class="loop-main" x="640" y="112" text-anchor="middle">Real answer</text><text class="loop-sub" x="640" y="134" text-anchor="middle">right (1) or wrong (0)</text></g>
+        <path class="loop-arrow" d="M160 118 H198" marker-end="url(#arrow)"/>
+        <path class="loop-arrow" d="M340 118 H378" marker-end="url(#arrow)"/>
+        <path class="loop-arrow" d="M530 118 H568" marker-end="url(#arrow)"/>
+        <path class="loop-arrow" d="M640 156 C 640 225, 85 225, 85 158" marker-end="url(#arrow)"/>
+        <text class="loop-sub" x="362" y="240" text-anchor="middle">score the guess, then add the answer to the history</text>
+        <text class="loop-note" x="455" y="58" text-anchor="middle">made before the answer is seen</text>
+        <path class="loop-tick" d="M455 64 V78"/>
+      </svg>
+      <svg class="loop-svg loop-svg--tall" viewBox="0 0 360 470" role="img" aria-labelledby="loop-caption">
+        <defs>
+          <marker id="arrow-tall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f4e49"/>
+          </marker>
+        </defs>
+        <g class="loop-box"><rect x="70" y="10" width="270" height="66" rx="8"/><text class="loop-main" x="205" y="38" text-anchor="middle">Earlier answers</text><text class="loop-sub" x="205" y="60" text-anchor="middle">on this LO</text></g>
+        <g class="loop-box"><rect x="70" y="112" width="270" height="66" rx="8"/><text class="loop-main" x="205" y="140" text-anchor="middle">Model</text><text class="loop-sub" x="205" y="162" text-anchor="middle">averages, PFA, BKT</text></g>
+        <g class="loop-box loop-box--guess"><rect x="70" y="214" width="270" height="78" rx="8"/><text class="loop-main" x="205" y="242" text-anchor="middle">Guess</text><text class="loop-sub" x="205" y="262" text-anchor="middle">73% chance right</text><text class="loop-note" x="205" y="281" text-anchor="middle">made before the answer is seen</text></g>
+        <g class="loop-box"><rect x="70" y="328" width="270" height="66" rx="8"/><text class="loop-main" x="205" y="356" text-anchor="middle">Real answer</text><text class="loop-sub" x="205" y="378" text-anchor="middle">right (1) or wrong (0)</text></g>
+        <path class="loop-arrow" d="M205 76 V110" marker-end="url(#arrow-tall)"/>
+        <path class="loop-arrow" d="M205 178 V212" marker-end="url(#arrow-tall)"/>
+        <path class="loop-arrow" d="M205 292 V326" marker-end="url(#arrow-tall)"/>
+        <path class="loop-arrow" d="M70 361 C 18 361, 18 43, 68 43" marker-end="url(#arrow-tall)"/>
+        <text class="loop-sub" x="205" y="428" text-anchor="middle">score the guess, then add the answer</text>
+        <text class="loop-sub" x="205" y="448" text-anchor="middle">to the history before the next guess</text>
+      </svg>
+      <figcaption><span class="fig-num">Figure 2.</span> <span id="loop-caption">Every model works in a loop. It guesses from the earlier answers, sees the real answer, gets scored, and adds that answer to the student's history before the next guess.</span></figcaption>
+    </figure>
+
+    <p class="l-body">We started with three hypotheses.</p>
+    <ul class="l-body hypotheses">
+      <li><b>H1 (main)</b> - A student's past answers on an LO predict their next answer on it, once blended with how the whole class did on that LO.</li>
+      <li><b>H2</b> - Models that let knowledge grow with practice (PFA and BKT) predict better than averages that treat it as fixed.</li>
+      <li><b>H3</b> - Questions in the same LO differ in difficulty, so how the class did on that exact question should help too.</li>
+    </ul>
+  </section>
+
+  <!-- ============ 2. Data ============ -->
+  <section class="grid chapter" id="data" tabindex="-1">
+    <h2 class="l-body" id="data-title"><span class="chapter-num"></span>The data - 1.4 million math answers</h2>
+    <p class="l-body">We used math quiz answers from Eedi, an online math platform, released for the NeurIPS 2020 Education Challenge <a class="cite" href="#ref-wang">(Wang et al., 2020)</a>. The data is public, the students are anonymous, and it is easy to work with. Each row is one student answering one multiple-choice question with four options.</p>
+
+    <div class="stats l-page reveal">
+      <div class="stat"><data class="stat__value" value="1382727" data-count>1,382,727</data><span class="stat__label">answers</span></div>
+      <div class="stat"><data class="stat__value" value="4918" data-count>4,918</data><span class="stat__label">students</span></div>
+      <div class="stat"><data class="stat__value" value="948" data-count>948</data><span class="stat__label">questions</span></div>
+      <div class="stat"><data class="stat__value" value="53" data-count>53</data><span class="stat__label">learning objectives (LOs)</span></div>
+    </div>
+
+    <p class="l-body">The answers run from September 2019 to May 2020, one school year. About a quarter of them also came with a confidence rating from the student. Here is what one answer looks like.</p>
+
+    <figure class="l-page figure figure--answer reveal" id="fig-answer">
+      <div class="answer-layout">
+        <picture class="answer-layout__img">
+          <source srcset="img/eedi-question-754.webp" type="image/webp" width="640" height="480">
+          <img src="img/eedi-question-754.jpg" width="640" height="480" loading="lazy" decoding="async"
+               alt="Eedi question 754. A number line shows an arrow of minus 20 going from 15 back to minus 5. Tom writes 15 minus 20 equals minus 5. Katie writes minus 5 plus 20 equals 15. Who is correct? A: Only Tom. B: Only Katie. C: Both Tom and Katie. D: Neither is correct.">
+        </picture>
+        <dl class="answer-card">
+          <div><dt>Student</dt><dd>3920</dd></div>
+          <div><dt>Question</dt><dd>754</dd></div>
+          <div><dt>LO</dt><dd>Adding and Subtracting Negative Numbers</dd></div>
+          <div><dt>Topic tags</dt><dd class="tags"><span>Maths</span><span>Number</span><span>Negative Numbers</span><span>Adding and Subtracting Negative Numbers</span></dd></div>
+          <div><dt>Answered</dt><dd>30 October 2019, 11:52</dd></div>
+          <div><dt>Picked</dt><dd>A (Only Tom)</dd></div>
+          <div><dt>Right answer</dt><dd>C (Both Tom and Katie)</dd></div>
+          <div><dt>Result</dt><dd><span class="dot dot--wrong" aria-hidden="true"></span> wrong, stored as 0</dd></div>
+          <div><dt>Confidence</dt><dd>75 out of 100</dd></div>
+        </dl>
+      </div>
+      <figcaption><span class="fig-num">Figure 3.</span> One answer from the data. Each question carries a chain of topic tags from broad to narrow, and we use the narrowest tag as its LO. Question image &copy; Eedi, from the challenge data <a class="cite" href="#ref-wang">(Wang et al., 2020)</a>, shared under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>.</figcaption>
+    </figure>
+
+    <div class="scrolly l-page" id="scrolly-year">
+      <figure class="scrolly__graphic figure" id="fig-year">
+        <div class="chart chart--year" id="chart-year"></div>
+        <figcaption><span class="fig-num">Figure 4.</span> One student's school year. Every answer by student 3920, one row per LO, placed by date. In the last step, the answers on one LO line up in order instead. Filled = right, open = wrong.</figcaption>
+        <noscript><p class="noscript">This figure is drawn with JavaScript. The text next to it describes each step.</p></noscript>
+      </figure>
+      <div class="scrolly__steps">
+        <div class="step" data-step="0"><p>Here is that answer again, as one dot. It sits on the row for its LO, at the date it was answered.</p></div>
+        <div class="step" data-step="1"><p>Over the school year, student 3920 answered 78 questions on 13 LOs. Answers come in bursts: a handful of questions on one topic, then nothing on it for weeks.</p></div>
+        <div class="step" data-step="2"><p>Their busiest LO, with 23 answers, is Adding and Subtracting Negative Numbers. It is also the LO with the most answers in the whole dataset, so we will follow this student there.</p></div>
+        <div class="step" data-step="3"><p>The models only care about the order of answers, so we line them up: answer 1, answer 2, and so on. Student 3920 got 13 of these 23 right. Can we guess each one before it happens?</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. Brier ============ -->
+  <section class="grid chapter" id="brier" tabindex="-1">
+    <h2 class="l-body" id="brier-title"><span class="chapter-num"></span>Scoring a guess</h2>
+    <p class="l-body">A model gives a chance, like 73%. Then the student gets the question right or wrong. How do we score a chance against a yes-or-no result? We use the Brier score <a class="cite" href="#ref-brier">(Brier, 1950)</a>: the average of (guess - result)&sup2;, where the result is 1 for a right answer and 0 for a wrong one. Lower is better.</p>
+    <aside class="note">
+      <p>Weather forecasters use the same score. Glenn Brier made it in 1950 to grade forecasts like "70% chance of rain".</p>
+    </aside>
+
+    <figure class="l-page figure widget reveal" id="fig-brier">
+      <div class="widget__controls">
+        <label for="brier-guess" class="widget__label">The model's guess that the student gets it right</label>
+        <div class="slider-row">
+          <input type="range" id="brier-guess" min="0" max="100" step="1" value="73" aria-describedby="brier-readout">
+          <output for="brier-guess" id="brier-guess-out" class="slider-value">73%</output>
+        </div>
+        <div class="chip-row" role="group" aria-label="Try a guess">
+          <button type="button" class="chip" data-guess="50" aria-pressed="false">50%</button>
+          <button type="button" class="chip" data-guess="73" aria-pressed="true">73%</button>
+          <button type="button" class="chip" data-guess="95" aria-pressed="false">95%</button>
+          <button type="button" class="chip" data-guess="100" aria-pressed="false">100%</button>
+        </div>
+      </div>
+      <div class="brier-panels" id="brier-panels">
+        <div class="brier-panel">
+          <p class="brier-panel__head"><span class="dot dot--right" aria-hidden="true"></span> If the answer is right (1)</p>
+          <svg class="brier-square" viewBox="0 0 120 120" aria-hidden="true"><rect class="sq-frame" x="0.5" y="0.5" width="119" height="119"/><rect class="sq-fill sq-fill--right" id="sq-right" x="0" y="0" width="0" height="0"/></svg>
+          <p class="brier-panel__math" id="brier-right-math">(1 - 0.73)&sup2; = 0.073</p>
+        </div>
+        <div class="brier-panel">
+          <p class="brier-panel__head"><span class="dot dot--wrong" aria-hidden="true"></span> If the answer is wrong (0)</p>
+          <svg class="brier-square" viewBox="0 0 120 120" aria-hidden="true"><rect class="sq-frame" x="0.5" y="0.5" width="119" height="119"/><rect class="sq-fill sq-fill--wrong" id="sq-wrong" x="0" y="0" width="0" height="0"/></svg>
+          <p class="brier-panel__math" id="brier-wrong-math">(0.73 - 0)&sup2; = 0.533</p>
+        </div>
+        <div class="brier-panel brier-panel--curve">
+          <p class="brier-panel__head">Penalty for every guess</p>
+          <svg class="brier-curve" id="brier-curve" viewBox="0 0 300 200" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <p class="widget__readout" id="brier-readout" aria-live="polite">A guess of 73% costs 0.073 if the student is right and 0.533 if they are wrong.</p>
+      <figcaption><span class="fig-num">Figure 5.</span> The Brier penalty is the area of a square whose side is the distance between the guess and the result. A confident guess is cheap when it is right and expensive when it is wrong. A guess of 50% costs 0.25 either way.</figcaption>
+    </figure>
+
+    <p class="l-body">So always guessing 50% scores exactly 0.250, whatever happens. That is the bar every model has to beat. Always guessing the overall share of right answers does a hair better, 0.2486, because a little more than half of all Eedi answers are right.</p>
+  </section>
+
+  <!-- ============ 4. Simple models ============ -->
+  <section class="grid chapter" id="simple" tabindex="-1">
+    <h2 class="l-body" id="simple-title"><span class="chapter-num"></span>Three simple models</h2>
+    <p class="l-body">We go through all 1.38 million answers in time order. Before each one, every model guesses from earlier answers only. Here are the first three models, on student 3920's 23 answers.</p>
+    <ul class="l-body defs">
+      <li><b>Student average</b> - the share of this student's earlier answers on the LO that were right. Before their first answer, it guesses 25%.</li>
+      <li><b>LO model</b> - the share of everyone's earlier answers on the LO that were right (the class average).</li>
+      <li><b>Student + LO</b> - a blend of the two.</li>
+    </ul>
+    <aside class="note">
+      <p>Why start at 25%? Each Eedi question has four options, so a blind guess is right 1 time in 4.</p>
+    </aside>
+
+    <div class="scrolly l-page" id="scrolly-simple">
+      <figure class="scrolly__graphic figure" id="fig-simple">
+        <div class="legend" id="legend-simple" aria-hidden="true"></div>
+        <div class="chart chart--timeline" id="chart-simple"></div>
+        <figcaption><span class="fig-num">Figure 6.</span> Student 3920's 23 answers on Adding and Subtracting Negative Numbers (top row: filled = right, open = wrong) and each model's guess before every answer (lines). The thin vertical line marks the six weeks between the two quiz days.</figcaption>
+        <noscript><p class="noscript">This figure is drawn with JavaScript. The text next to it describes each step.</p></noscript>
+      </figure>
+      <div class="scrolly__steps">
+        <div class="step" data-step="0"><p><b>Student average.</b> It starts at 25% and then swings hard. After one wrong answer it guesses 0%. After one right and one wrong, 50%. With only a few answers, a student's own average jumps around a lot.</p></div>
+        <div class="step" data-step="1"><p>Over all 1.38 million answers, the student average scored <b>0.2571</b>, worse than always guessing 50%. Part of the reason: it starts at 25%, and after one answer it can only guess 0% or 100%.</p></div>
+        <div class="step" data-step="2"><p><b>LO model.</b> It ignores the student and guesses the class's share right on this LO so far, about 61% in October and 57% by December. Overall it scored <b>0.2443</b>, a little better than always guessing 50% (0.250).</p></div>
+        <div class="step" data-step="3"><p><b>Student + LO.</b> It blends the two as if the class average were M extra "pretend" answers: (student's right + M &times; LO average) / (student's total + M). With <span class="nowrap">M = 4.5</span>, one early wrong answer only pulls the guess from 61% to 50%.</p></div>
+        <div class="step" data-step="4"><p>Overall, Student + LO scored <b>0.2216</b>. Adding the student's own answers to the class average cut the LO model's error from 0.2443 to 0.2216. That supports <b>H1</b>.</p></div>
+      </div>
+    </div>
+
+    <p class="l-body">How many pretend answers should the class average count as? We tried every M from 0 to 15 in steps of 0.25 and kept the best one, <span class="nowrap">M = 4.5</span>. Try it yourself below. <span class="nowrap">M = 0</span> is the plain student average. A huge M is the plain LO model. In between beats both.</p>
+    <aside class="note">
+      <p>Statisticians know this trick as shrinkage: with little data, lean on the group average, and trust the individual more as their data grows.</p>
+    </aside>
+
+    <figure class="l-page figure widget reveal" id="fig-m">
+      <div class="widget__controls">
+        <label for="m-slider" class="widget__label">M, the number of pretend answers worth the class average</label>
+        <div class="slider-row">
+          <input type="range" id="m-slider" min="0" max="15" step="0.25" value="4.5" aria-describedby="m-readout">
+          <output for="m-slider" id="m-out" class="slider-value">4.5</output>
+        </div>
+        <div class="chip-row" role="group" aria-label="Try a value of M">
+          <button type="button" class="chip" data-m="0" aria-pressed="false">0</button>
+          <button type="button" class="chip" data-m="4.5" aria-pressed="true">4.5 (best)</button>
+          <button type="button" class="chip" data-m="15" aria-pressed="false">15</button>
+        </div>
+      </div>
+      <div class="m-panels">
+        <div class="m-panel">
+          <p class="m-panel__head"><span class="panel-tag">A</span> Example - a student with 8 of 10 right, on an LO where the class gets 58%</p>
+          <svg class="pretend-svg" id="pretend-svg" viewBox="0 0 420 120" aria-hidden="true"></svg>
+          <p class="m-panel__math" id="m-math">(8 + 4.5 &times; 0.58) / (10 + 4.5) = 73%</p>
+        </div>
+        <div class="m-panel">
+          <p class="m-panel__head"><span class="panel-tag">B</span> Brier score over all answers, for every M</p>
+          <div class="chart chart--curve" id="chart-m-curve"></div>
+        </div>
+      </div>
+      <p class="widget__readout" id="m-readout" aria-live="polite">With <span class="nowrap">M = 4.5</span>, the guess is 73% and the Brier score over all answers is 0.2216, the best of any M.</p>
+      <figcaption><span class="fig-num">Figure 7.</span> A&nbsp;- the 10 real answers (dots) plus M pretend answers, each filled to the class average. B&nbsp;- the Student + LO model's Brier score on all 1.38 million answers for each M we tried. Every M from 4 to 5 rounds to 0.2216, and <span class="nowrap">M = 4.5</span> is the lowest (0.22160).</figcaption>
+    </figure>
+    <p class="l-body">Repeating the student's last answer on the LO did worst of everything we tried (0.3808). One answer is too little to go on.</p>
+  </section>
+
+  <!-- ============ 5. Questions differ ============ -->
+  <section class="grid chapter" id="questions" tabindex="-1">
+    <h2 class="l-body" id="questions-title"><span class="chapter-num"></span>Questions differ</h2>
+    <p class="l-body">An LO-level model treats every question on the LO the same. But inside one LO, some questions are much harder than others. On Adding and Subtracting Negative Numbers, 86% of the answers to the easiest question were right, and only 20% to the hardest.</p>
+
+    <figure class="l-page figure reveal" id="fig-difficulty">
+      <div class="figure-tools">
+        <button type="button" class="text-button" id="difficulty-toggle" aria-expanded="false" aria-controls="chart-difficulty">Show all 44 LOs</button>
+      </div>
+      <div class="chart chart--difficulty" id="chart-difficulty"></div>
+      <figcaption><span class="fig-num">Figure 8.</span> Each dot is one question: the share of all its answers that were right. Each row is one LO with 5 or more questions, most answers first; the short vertical bar marks the LO's overall share right. In a typical LO, the easiest question's % right is about 48 points higher than the hardest's (median gap 0.479 over these 44 LOs).</figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Question difficulty by LO">
+          <table id="difficulty-table">
+            <caption>Share of answers right, by LO (LOs with 5 or more questions)</caption>
+            <thead><tr><th scope="col">LO</th><th scope="col">Questions</th><th scope="col">Hardest</th><th scope="col">Easiest</th><th scope="col">Gap</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+    <p class="l-body">So we built two more models that look at the exact question.</p>
+    <ul class="l-body defs">
+      <li><b>Question model</b> - the share of everyone's earlier answers to this exact question that were right.</li>
+      <li><b>Student + Question</b> - the same blend as before, with the question's class average in place of the LO's, worth <span class="nowrap">Q = 7.75</span> pretend answers.</li>
+    </ul>
+
+    <figure class="l-page figure reveal" id="fig-question-models">
+      <div class="fq-layout">
+        <div class="fq-layout__main">
+          <p class="panel-head"><span class="panel-tag">A</span> Each model's guess before each of student 3920's answers</p>
+          <div class="legend" id="legend-question" aria-hidden="true"></div>
+          <div class="chart chart--timeline" id="chart-question"></div>
+        </div>
+        <div class="fq-layout__side">
+          <p class="panel-head"><span class="panel-tag">B</span> Brier score on all answers, for each number of pretend answers</p>
+          <div class="chart chart--curve" id="chart-q-curve"></div>
+        </div>
+      </div>
+      <figcaption><span class="fig-num">Figure 9.</span> A&nbsp;- on student 3920's answers, Student + Question (teal) moves with each question's difficulty, while Student + LO (gray) only drifts with the student's own record. Several of this student's wrong answers fall on hard questions, where Student + Question already guessed lower. B&nbsp;- Brier score for every number of pretend answers. Blending with the question's average (Q, teal) beats blending with the LO's (M, gray) at every value above 0.</figcaption>
+    </figure>
+
+    <p class="l-body">The Question model alone scored 0.2267. Student + Question scored <b>0.2081</b>, beating Student + LO by 0.0135. Adding the LO average on top didn't help. With the question in the blend, the best M was 0. That supports <b>H3</b>.</p>
+  </section>
+
+  <!-- ============ 6. PFA and BKT ============ -->
+  <section class="grid chapter" id="paper" tabindex="-1">
+    <h2 class="l-body" id="paper-title"><span class="chapter-num"></span>PFA and BKT, two standard models</h2>
+    <p class="l-body">Every model so far assumes a student's skill on an LO stays fixed. <a class="cite" href="#ref-pelanek">Pel&aacute;nek (2017)</a> reviews models that let it grow with practice. We built basic versions of two of them, fit separately for each LO.</p>
+    <ul class="l-body defs">
+      <li><b>PFA (Performance Factors Analysis)</b> <a class="cite" href="#ref-pavlik">(Pavlik, Cen and Koedinger, 2009)</a> - a logistic regression on how many earlier questions on the LO the student got right and how many they got wrong. Each right or wrong answer adds its own fixed push to a score, and an S-shaped curve turns the score into a chance. With practice, the guess can keep rising.</li>
+      <li><b>BKT (Bayesian Knowledge Tracing)</b> <a class="cite" href="#ref-corbett">(Corbett and Anderson, 1995)</a> - treats each LO as known or not known. It starts with a chance that the student already knows it and updates that chance after every answer, allowing for lucky guesses and slips. After each question, the student may also learn it. We tried 54 settings and kept the best for each LO.</li>
+    </ul>
+
+    <figure class="l-page figure widget reveal" id="fig-pfa-bkt">
+      <div class="widget__controls widget__controls--buttons" role="group" aria-label="Feed answers to both models">
+        <button type="button" class="btn" id="feed-right"><span class="dot dot--right" aria-hidden="true"></span> Add a right answer</button>
+        <button type="button" class="btn" id="feed-wrong"><span class="dot dot--wrong" aria-hidden="true"></span> Add a wrong answer</button>
+        <button type="button" class="btn btn--quiet" id="feed-play">Play student 3920's 23 answers</button>
+        <button type="button" class="btn btn--quiet" id="feed-reset">Reset</button>
+      </div>
+      <div class="feed-history" id="feed-history" aria-hidden="true"></div>
+      <div class="pb-panels">
+        <div class="pb-panel">
+          <p class="pb-panel__head">PFA</p>
+          <svg class="pfa-svg" id="pfa-svg" viewBox="0 0 360 230" aria-hidden="true"></svg>
+          <p class="pb-panel__math" id="pfa-math"></p>
+        </div>
+        <div class="pb-panel">
+          <p class="pb-panel__head">BKT</p>
+          <svg class="bkt-svg" id="bkt-svg" viewBox="0 0 360 230" aria-hidden="true"></svg>
+          <fieldset class="segmented">
+            <legend>Chance to learn after each question</legend>
+            <label><input type="radio" name="bkt-learn" value="0" checked> 0 (fitted)</label>
+            <label><input type="radio" name="bkt-learn" value="0.01"> 0.01</label>
+            <label><input type="radio" name="bkt-learn" value="0.05"> 0.05</label>
+          </fieldset>
+          <p class="pb-panel__math" id="bkt-math"></p>
+        </div>
+      </div>
+      <p class="widget__readout" id="pb-readout" aria-live="polite">No answers yet. PFA guesses 62% and BKT guesses 55% for the first question.</p>
+      <figcaption><span class="fig-num">Figure 10.</span> Feed answers to both models and watch their next guess. Both use the weights and settings we fit on all answers to Adding and Subtracting Negative Numbers, with PFA's weights rounded to 3 decimals. PFA's push for a wrong answer is bigger than for a right one. For this LO, of the three learning chances we tried (0, 0.01 and 0.05), 0 fit best. Switch learning on to see what it would do.</figcaption>
+    </figure>
+
+    <p class="l-body">Table 1 sums up which information each model can use.</p>
+
+    <figure class="l-body figure reveal" id="table-factors">
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="factors-caption">
+        <table class="factors">
+          <caption id="factors-caption"><span class="fig-num">Table 1.</span> Which information each model uses. Teal = simple averages and blends, vermillion = our basic versions of PFA and BKT (and their + Question versions, from section 8).</caption>
+          <thead>
+            <tr><th scope="col">Model</th><th scope="col">Student</th><th scope="col">LO</th><th scope="col">Question</th><th scope="col">Learning</th></tr>
+          </thead>
+          <tbody>
+            <tr class="ours"><th scope="row">Student average</th><td><span class="yes">yes</span></td><td></td><td></td><td></td></tr>
+            <tr class="ours"><th scope="row">LO model</th><td></td><td><span class="yes">yes</span></td><td></td><td></td></tr>
+            <tr class="ours"><th scope="row">Question model</th><td></td><td></td><td><span class="yes">yes</span></td><td></td></tr>
+            <tr class="ours"><th scope="row">Student + LO</th><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td></td><td></td></tr>
+            <tr class="ours"><th scope="row">Student + Question</th><td><span class="yes">yes</span></td><td></td><td><span class="yes">yes</span></td><td></td></tr>
+            <tr class="paper"><th scope="row">PFA</th><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td></td><td><span class="yes">yes</span></td></tr>
+            <tr class="paper"><th scope="row">BKT</th><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td></td><td><span class="yes">yes</span></td></tr>
+            <tr class="paper"><th scope="row">PFA + Question</th><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td></tr>
+            <tr class="paper"><th scope="row">BKT + Question</th><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td><td><span class="yes">yes</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="factor-key">
+        <li><b>Student</b> - this student's earlier answers on the LO</li>
+        <li><b>LO</b> - all students' answers on the LO (the class average)</li>
+        <li><b>Question</b> - all students' answers on that exact question</li>
+        <li><b>Learning</b> - skill can grow with practice (the others assume it's fixed)</li>
+      </ul>
+    </figure>
+  </section>
+
+  <!-- ============ 7. Results ============ -->
+  <section class="grid chapter" id="results" tabindex="-1">
+    <h2 class="l-body" id="results-title"><span class="chapter-num"></span>Results</h2>
+    <p class="l-body">Here is every model on all 1,382,727 Eedi answers. Each bar starts at always guessing 50% (0.250). Bars that reach left beat it, and the further left, the better.</p>
+
+    <div class="scrolly scrolly--caption-after l-page" id="scrolly-results">
+      <figure class="scrolly__graphic figure" id="fig-results">
+        <div class="legend" id="legend-results" aria-hidden="true"></div>
+        <div class="chart chart--bars" id="chart-results"></div>
+        <figcaption><span class="fig-num">Figure 11.</span> Brier score of each model on all Eedi answers (lower is better). Teal = simple averages and blends, vermillion = PFA and BKT (our basic versions), gray = baselines.</figcaption>
+      </figure>
+      <div class="scrolly__steps">
+        <div class="step" data-step="0"><p><b>Starting points.</b> Always guessing the overall share right scores 0.2486. The student average, at 0.2571, does worse than always guessing 50%.</p></div>
+        <div class="step" data-step="1"><p><b>H1 supported.</b> The LO model scores 0.2443. Blending in the student's own answers (Student + LO) brings it to 0.2216.</p></div>
+        <div class="step" data-step="2"><p><b>H2 not supported here.</b> PFA (0.2229) and BKT (0.2240) did slightly worse than Student + LO, by 0.0013 and 0.0024. Adding students' earlier confidence ratings to the blend barely helped (0.2213).</p></div>
+        <div class="step" data-step="3"><p><b>H3 supported.</b> The question's class average beats the LO's: the Question model scores 0.2267 and Student + Question 0.2081.</p></div>
+        <div class="step" data-step="4"><p><b>Best in the main study.</b> PFA and BKT with the question's class average added: 0.2042 and 0.2045. More on these in section 8.</p></div>
+      </div>
+    </div>
+    <!-- On narrow screens the step cards slide over the chart, so its caption moves here. -->
+    <p class="l-page caption-copy"><span class="fig-num">Figure 11.</span> Brier score of each model on all Eedi answers (lower is better). Teal = simple averages and blends, vermillion = PFA and BKT (our basic versions), gray = baselines.</p>
+    <details class="table-view l-body">
+      <summary>Show the numbers behind Figure 11</summary>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Brier score of every model on Eedi">
+        <table>
+          <caption>Brier score on all 1,382,727 Eedi answers</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Brier</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Always 50%</th><td>0.2500</td></tr>
+            <tr><th scope="row">Always guess the share right</th><td>0.2486</td></tr>
+            <tr><th scope="row">Last answer</th><td>0.3808</td></tr>
+            <tr><th scope="row">Student average</th><td>0.2571</td></tr>
+            <tr><th scope="row">LO model</th><td>0.2443</td></tr>
+            <tr><th scope="row">Question model</th><td>0.2267</td></tr>
+            <tr><th scope="row">Student + LO (<span class="nowrap">M = 4.5</span>)</th><td>0.2216</td></tr>
+            <tr><th scope="row">Student + LO + earlier confidence ratings</th><td>0.2213</td></tr>
+            <tr><th scope="row">PFA</th><td>0.2229</td></tr>
+            <tr><th scope="row">BKT</th><td>0.2240</td></tr>
+            <tr><th scope="row">Student + Question (<span class="nowrap">Q = 7.75</span>)</th><td>0.2081</td></tr>
+            <tr><th scope="row">PFA + Question</th><td>0.2042</td></tr>
+            <tr><th scope="row">BKT + Question</th><td>0.2045</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <h3 class="l-body" id="how-sure">How sure are we?</h3>
+    <p class="l-body">Some of these gaps are tiny. Student + LO, PFA and BKT are within 0.0024 of each other. Could the order be luck? For each student, we add up their squared errors under two models and take the difference. A paired t-test then asks whether the average difference across the 4,918 students is really different from zero. It gives a t value (how far the average is from zero, compared with how much students vary) and a p-value (the chance of a gap at least this big if the two models were really equally good). A p-value below 0.001 means less than 1 in 1,000.</p>
+
+    <figure class="l-page figure reveal" id="fig-sure">
+      <div class="chip-row chip-row--tabs" role="group" aria-label="Pick a comparison" id="sure-picker"></div>
+      <div class="sure-layout">
+        <div class="chart chart--hist" id="chart-sure"></div>
+        <dl class="sure-stats" id="sure-stats" aria-live="polite"></dl>
+      </div>
+      <figcaption><span class="fig-num">Figure 12.</span> Each student's total squared error under the first model minus under the second. Dark bars, left of zero (the dashed line), are students the first model served better. The black line is the average difference. Its 95% confidence interval is listed next to the chart, since it is only a few pixels wide. Per-student counts were computed for this page by <code>scripts/compute_eedi_extras.py</code>; the t values match the notebook.</figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Paired t-tests on Eedi">
+          <table>
+            <caption>Paired t-tests over the 4,918 Eedi students (gap = first Brier minus second Brier)</caption>
+            <thead><tr><th scope="col">Comparison</th><th scope="col">First</th><th scope="col">Second</th><th scope="col">Gap</th><th scope="col">t</th><th scope="col">p</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Student + LO vs PFA</th><td>0.2216</td><td>0.2229</td><td>-0.0013</td><td>-11.81</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">Student + LO vs BKT</th><td>0.2216</td><td>0.2240</td><td>-0.0024</td><td>-27.66</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">Student + Question vs Student + LO</th><td>0.2081</td><td>0.2216</td><td>-0.0135</td><td>-58.23</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">Student + Question vs PFA</th><td>0.2081</td><td>0.2229</td><td>-0.0148</td><td>-80.91</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">Student + Question vs BKT</th><td>0.2081</td><td>0.2240</td><td>-0.0159</td><td>-67.86</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">PFA + Question vs PFA</th><td>0.2042</td><td>0.2229</td><td>-0.0187</td><td>-60.35</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">PFA + Question vs Student + Question</th><td>0.2042</td><td>0.2081</td><td>-0.0039</td><td>-25.02</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">BKT + Question vs BKT</th><td>0.2045</td><td>0.2240</td><td>-0.0195</td><td>-59.68</td><td>&lt; 0.001</td></tr>
+              <tr><th scope="row">BKT + Question vs Student + Question</th><td>0.2045</td><td>0.2081</td><td>-0.0036</td><td>-26.76</td><td>&lt; 0.001</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+    <p class="l-body">Every comparison has <span class="nowrap">p &lt; 0.001</span>, so none of these orderings is likely to be chance. The closest call is Student + LO against PFA (<span class="nowrap">t = -11.81</span>). The average favors Student + LO, but the picture is mixed: 2,311 students had a lower total error with Student + LO and 2,607 with PFA. Student + LO wins on average because, for the students it serves better, it tends to win by more. The question factor is a different story: Student + Question beat Student + LO for 4,113 of the 4,918 students (<span class="nowrap">t = -58.23</span>).</p>
+  </section>
+
+  <!-- ============ 8. Combining ============ -->
+  <section class="grid chapter" id="combining" tabindex="-1">
+    <h2 class="l-body" id="combining-title"><span class="chapter-num"></span>Combining question difficulty with PFA and BKT</h2>
+    <p class="l-body">Question difficulty helped the simple blend so much that we gave it to our versions of PFA and BKT too. For PFA, the question's class average became a third input next to the counts of right and wrong answers. For BKT, a small logistic regression per LO combines BKT's guess with the question's class average.</p>
+
+    <figure class="l-page figure reveal" id="fig-combine">
+      <div class="legend" id="legend-combine" aria-hidden="true"></div>
+      <div class="chart chart--dumbbell" id="chart-combine"></div>
+      <figcaption><span class="fig-num">Figure 13.</span> Brier score before and after adding the question's class average, on all Eedi answers. Every model improves, and our versions of PFA and BKT end up best.</figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Before and after adding question difficulty">
+          <table>
+            <caption>Brier score without and with the question's class average</caption>
+            <thead><tr><th scope="col">Model</th><th scope="col">Without</th><th scope="col">With</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Student + LO, then Student + Question</th><td>0.2216</td><td>0.2081</td></tr>
+              <tr><th scope="row">PFA, then PFA + Question</th><td>0.2229</td><td>0.2042</td></tr>
+              <tr><th scope="row">BKT, then BKT + Question</th><td>0.2240</td><td>0.2045</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+    <p class="l-body">PFA went from 0.2229 to <b>0.2042</b> and BKT from 0.2240 to <b>0.2045</b>, the two best scores in the main study. Both beat Student + Question (0.2081), with <span class="nowrap">t = -25.0</span> and -26.8 (<span class="nowrap">p &lt; 0.001</span>). Once they also know how hard each question is, the two standard models come out on top.</p>
+  </section>
+
+  <!-- ============ 9. Python course ============ -->
+  <section class="grid chapter" id="python" tabindex="-1">
+    <h2 class="l-body" id="python-title"><span class="chapter-num"></span>A second dataset - a Python course</h2>
+    <p class="l-body">Does any of this hold beyond one math dataset? Dr. Bogart shared graded quiz answers from a Python programming course, Practical Programming with Python. This data is private, so this page shows only summary numbers: counts, shares, Brier scores and p-values.</p>
+
+    <div class="stats stats--five l-page reveal">
+      <div class="stat"><data class="stat__value" value="20704" data-count>20,704</data><span class="stat__label">graded quiz answers</span></div>
+      <div class="stat"><data class="stat__value" value="589" data-count>589</data><span class="stat__label">students</span></div>
+      <div class="stat"><data class="stat__value" value="84" data-count>84</data><span class="stat__label">multiple-choice questions</span></div>
+      <div class="stat"><data class="stat__value" value="8" data-count>8</data><span class="stat__label">units with quizzes (the LOs here)</span></div>
+      <div class="stat"><span class="stat__value">86.8%</span><span class="stat__label">of answers right</span></div>
+    </div>
+
+    <p class="l-body">Because about 87% of answers are right, guessing is easier and every raw Brier score is lower than on Eedi. To compare the two datasets fairly, we measure each model against always guessing the share right (Eedi 0.2486, Python course 0.1148) and report how much lower its Brier score is.</p>
+
+    <figure class="l-page figure reveal" id="fig-python">
+      <div class="legend" id="legend-python" aria-hidden="true"></div>
+      <div class="chart chart--dumbbell" id="chart-python"></div>
+      <figcaption><span class="fig-num">Figure 14.</span> How much lower each model's Brier score is than always guessing the share right, on Eedi math (filled dots) and the Python course (open dots). Teal = simple averages and blends, vermillion = PFA and BKT. The student average falls far below zero on the Python course (-31.6%), so an arrow at the left edge stands in for its open dot.</figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="python-table-caption">
+          <table>
+            <caption id="python-table-caption"><span class="fig-num">Table 2.</span> Brier score and % lower than always guessing the share right, both datasets</caption>
+            <thead><tr><th scope="col">Model</th><th scope="col">Eedi Brier</th><th scope="col">Eedi % lower</th><th scope="col">Python Brier</th><th scope="col">Python % lower</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Always guess the share right</th><td>0.2486</td><td>0%</td><td>0.1148</td><td>0%</td></tr>
+              <tr><th scope="row">Student average</th><td>0.2571</td><td>-3.4%</td><td>0.1511</td><td>-31.6%</td></tr>
+              <tr><th scope="row">LO model</th><td>0.2443</td><td>1.7%</td><td>0.1127</td><td>1.9%</td></tr>
+              <tr><th scope="row">Question model</th><td>0.2267</td><td>8.8%</td><td>0.1059</td><td>7.8%</td></tr>
+              <tr><th scope="row">Student + LO</th><td>0.2216</td><td>10.9%</td><td>0.1050</td><td>8.5%</td></tr>
+              <tr><th scope="row">PFA</th><td>0.2229</td><td>10.3%</td><td>0.1040</td><td>9.4%</td></tr>
+              <tr><th scope="row">BKT</th><td>0.2240</td><td>9.9%</td><td>0.1120</td><td>2.4%</td></tr>
+              <tr><th scope="row">Student + Question</th><td>0.2081</td><td>16.3%</td><td>0.0973</td><td>15.2%</td></tr>
+              <tr><th scope="row">PFA + Question</th><td>0.2042</td><td>17.9%</td><td>0.0958</td><td>16.5%</td></tr>
+              <tr><th scope="row">BKT + Question</th><td>0.2045</td><td>17.8%</td><td>0.0977</td><td>14.9%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+    <p class="l-body"><b>What carried over.</b> The question factor helped every model (<span class="nowrap">p &lt; 0.001</span>), and PFA + Question was the best model again (0.0958). It scored 16.5% lower than always guessing the share right, close to its 17.9% on Eedi. PFA + Question also beat Student + Question here (<span class="nowrap">p &lt; 0.001</span>).</p>
+    <p class="l-body"><b>What changed.</b></p>
+    <ul class="l-body defs">
+      <li><b>PFA beat Student + LO</b> - 0.1040 against 0.1050 (<span class="nowrap">p = 0.022</span>), the opposite of Eedi.</li>
+      <li><b>BKT was held back</b> - its list of 54 settings was built for Eedi. On all 8 units, the best setting used the highest learning chance and the highest guess chance on that list (0.05 and 0.5), and 6 of the 8 picked the same corner of the list (start 0.5, learn 0.05, slip 0.1, guess 0.5). So better settings were probably outside the list. BKT scored 0.1120 on this easy course.</li>
+      <li><b>BKT + Question tied Student + Question</b> - 0.0977 against 0.0973 (<span class="nowrap">p = 0.587</span>).</li>
+    </ul>
+    <aside class="note">
+      <p>Student + LO used <span class="nowrap">M = 5.5</span> here and Student + Question used <span class="nowrap">Q = 7.25</span>, picked the same way as on Eedi.</p>
+    </aside>
+
+    <details class="table-view l-body">
+      <summary>Python course t-tests</summary>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Paired t-tests on the Python course">
+        <table>
+          <caption>Paired t-tests over the 589 Python course students (gap = first Brier minus second Brier)</caption>
+          <thead><tr><th scope="col">Comparison</th><th scope="col">First</th><th scope="col">Second</th><th scope="col">Gap</th><th scope="col">t</th><th scope="col">p</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Student + LO vs PFA</th><td>0.1050</td><td>0.1040</td><td>0.0009</td><td>2.30</td><td>0.022</td></tr>
+            <tr><th scope="row">Student + LO vs BKT</th><td>0.1050</td><td>0.1120</td><td>-0.0070</td><td>-12.32</td><td>&lt; 0.001</td></tr>
+            <tr><th scope="row">Student + Question vs Student + LO</th><td>0.0973</td><td>0.1050</td><td>-0.0076</td><td>-11.81</td><td>&lt; 0.001</td></tr>
+            <tr><th scope="row">PFA + Question vs PFA</th><td>0.0958</td><td>0.1040</td><td>-0.0082</td><td>-11.27</td><td>&lt; 0.001</td></tr>
+            <tr><th scope="row">BKT + Question vs BKT</th><td>0.0977</td><td>0.1120</td><td>-0.0144</td><td>-12.27</td><td>&lt; 0.001</td></tr>
+            <tr><th scope="row">PFA + Question vs Student + Question</th><td>0.0958</td><td>0.0973</td><td>-0.0015</td><td>-3.64</td><td>&lt; 0.001</td></tr>
+            <tr><th scope="row">BKT + Question vs Student + Question</th><td>0.0977</td><td>0.0973</td><td>0.0003</td><td>0.54</td><td>0.587</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 10. Pushing further (filled from data/best_model.json) ============ -->
+  <section class="grid chapter" id="further" tabindex="-1" hidden data-ready="true">
+    <h2 class="l-body" id="further-title"><span class="chapter-num"></span>Pushing further</h2>
+    <p class="l-body" id="further-intro">After the main study, we ran a separate search for the most accurate model we could build. This section reports it.</p>
+    <p class="l-body further-headline" id="further-headline"></p>
+    <div class="table-scroll l-body further-vs" id="further-vs" tabindex="0" role="region" aria-labelledby="further-vs-caption">
+      <table>
+        <caption id="further-vs-caption"><span class="fig-num">Table 3.</span> The best model from this search and the main study's best model (PFA + Question), scored on the same test answers. Each cell gives the Brier score (lower is better) and how much lower it is than always guessing the share right.</caption>
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="l-body further-vs-note" id="further-vs-note"></p>
+    <figure class="l-page figure" id="fig-further">
+      <div class="legend" id="legend-further" aria-hidden="true"></div>
+      <div class="further-charts" id="chart-further"></div>
+      <figcaption><span class="fig-num">Figure 15.</span> <span id="further-caption">How much lower each model's Brier score is than always guessing the share right, on each test set. Teal - the best model from this search. Vermillion - the main study's best model (PFA + Question), scored on the same test answers. Gray - other models tried.</span></figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Best model search results">
+          <table id="further-table">
+            <caption>Best model search - test Brier score and % lower than always guessing the share right</caption>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+    <h3 class="l-body">What made it better</h3>
+    <ul class="l-body defs" id="further-better"></ul>
+    <h3 class="l-body">How it was tested</h3>
+    <ul class="l-body defs" id="further-protocol"></ul>
+    <h3 class="l-body">Limits</h3>
+    <ul class="l-body defs" id="further-limits"></ul>
+  </section>
+
+  <!-- ============ 11. Meaning ============ -->
+  <section class="grid chapter" id="meaning" tabindex="-1">
+    <h2 class="l-body" id="meaning-title"><span class="chapter-num"></span>What it means</h2>
+
+    <ul class="verdicts l-page reveal">
+      <li class="verdict verdict--yes"><span class="verdict__icon" aria-hidden="true">&#10003;</span><span class="verdict__tag">H1 supported</span><span class="verdict__text">Adding a student's past answers to the LO model cut its Brier score from 0.2443 to 0.2216.</span></li>
+      <li class="verdict verdict--no"><span class="verdict__icon" aria-hidden="true">&#10007;</span><span class="verdict__tag">H2 not supported on Eedi</span><span class="verdict__text">PFA (0.2229) and BKT (0.2240) did slightly worse than Student + LO (0.2216) on Eedi. On the Python course, PFA did a little better than Student + LO (<span class="nowrap">p = 0.022</span>), and BKT did worse.</span></li>
+      <li class="verdict verdict--yes"><span class="verdict__icon" aria-hidden="true">&#10003;</span><span class="verdict__tag">H3 supported</span><span class="verdict__text">Using the question's class average instead of the LO's improved the score from 0.2216 to 0.2081.</span></li>
+    </ul>
+
+    <p class="l-body"><b>Past answers on an LO do predict the next one.</b> With only a few answers, a student's own average jumps around a lot, so the class average fills in until they have more.</p>
+    <p class="l-body"><b>Why didn't tracking learning help on its own?</b> We probably see little learning in this data. If skill stays about the same, a fixed level should fit as well as a changing one, which is what we saw.</p>
+    <p class="l-body"><b>Question difficulty mattered most.</b> A model that only looks at the LO, including our PFA and BKT, treats easy and hard questions the same. Giving each model the question's class average helped more than anything else, and with it, PFA and BKT came out on top.</p>
+
+    <h3 class="l-body">Limits</h3>
+    <ul class="l-body defs">
+      <li><b>No train and test split, on purpose</b> - the goal is a running description of each learner as answers arrive. Every guess uses only answers that came before it. But some settings (M, Q, PFA's weights, BKT's settings and the weights of the two + Question models) were tuned on all the answers, so the scores may be a bit optimistic. The search in <a href="#further">Pushing further</a> scored its models only on answers they never trained on.</li>
+      <li><b>Little learning</b> - Eedi is public and convenient, which makes it a simple first case. Students answer questions, but we probably see little learning during the year.</li>
+      <li><b>Basic versions</b> - our PFA and BKT are our own basic versions of the models in <a class="cite" href="#ref-pelanek">Pel&aacute;nek (2017)</a>. These are not the paper's numbers.</li>
+      <li><b>Two datasets</b> - one school year of math from one platform, and one Python course.</li>
+    </ul>
+
+    <h3 class="l-body">Next steps</h3>
+    <ul class="l-body defs">
+      <li><b>Another course</b> - refit the models on a new course's answers and see whether the same ones come out on top.</li>
+      <li><b>Better-fitting BKT</b> - give BKT a wider range of settings, so it isn't stuck at the edge on easier courses.</li>
+      <li><b>Data with more learning</b> - track students over more practice, where models that let skill grow have more to find.</li>
+      <li><b>Broad and narrow topics together</b> - estimate what a learner knows at several topic levels at once.</li>
+      <li><b>Flag where a student may struggle</b> - use the best model to point out the LOs where each student is likely to have trouble.</li>
+    </ul>
+  </section>
+
+  <!-- ============ Appendix ============ -->
+  <section class="grid chapter appendix" id="appendix" tabindex="-1">
+    <h2 class="l-body" id="appendix-title">Appendix</h2>
+
+    <h3 class="l-body">A. Methods in detail</h3>
+    <p class="l-body">All answers are sorted by time. For each answer, a model's guess uses only earlier answers, and the Brier score averages (guess - result)&sup2; over all 1,382,727 answers.</p>
+    <ul class="l-body defs math-list">
+      <li><b>Student average</b> - right so far / answers so far on the LO, or 0.25 before the first answer.</li>
+      <li><b>LO model</b> - the class's right answers so far / answers so far on the LO.</li>
+      <li><b>Question model</b> - the class's right answers so far / answers so far on the question.</li>
+      <li><b>Student + LO</b> - (right + M &times; LO average) / (answers + M), with <span class="nowrap">M = 4.5</span>.</li>
+      <li><b>Student + Question</b> - (right + Q &times; question average) / (answers + Q), with <span class="nowrap">Q = 7.75</span>. M and Q were picked by trying 0 to 15 in steps of 0.25.</li>
+      <li><b>PFA</b> - chance right = 1 / (1 + e<sup>-s</sup>), where s = a + b &times; right so far + c &times; wrong so far. A separate logistic regression for each LO fits a, b and c.</li>
+      <li><b>BKT</b> - with k the chance the student knows the LO, the guess is k(1 - slip) + (1 - k)guess. After a right answer, k becomes k(1 - slip) / [k(1 - slip) + (1 - k)guess]. After a wrong one, k becomes k &times; slip / [k &times; slip + (1 - k)(1 - guess)]. Then the student may learn: k becomes k + (1 - k)learn. The 54 settings are start {0.3, 0.5} &times; learn {0, 0.01, 0.05} &times; slip {0.1, 0.2, 0.3} &times; guess {0.3, 0.4, 0.5}. For each LO we kept the setting with the lowest total squared error.</li>
+      <li><b>PFA + Question</b> - the PFA regression with the question's class average as a third input.</li>
+      <li><b>BKT + Question</b> - a logistic regression per LO on BKT's guess and the question's class average.</li>
+      <li><b>p-values</b> - for each student, add up their squared errors under the two models and take the difference. A one-sample t-test checks whether the average difference over the students is zero (the same as a paired t-test).</li>
+    </ul>
+
+    <h3 class="l-body">B. Other things we tried</h3>
+    <p class="l-body"><b>Broader topics.</b> Each question's tags run from broad to narrow. Treating a broader tag as the LO gave the student more answers to average over, and the blend did a little better there. The trade-off is a blurrier picture of what the student knows.</p>
+    <div class="table-scroll l-body" tabindex="0" role="region" aria-labelledby="levels-caption">
+      <table class="numbers">
+        <caption id="levels-caption"><span class="fig-num">Table A1.</span> Brier score by how narrow the topic is (Eedi)</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">53 topics (our LOs)</th><th scope="col">35 topics</th><th scope="col">7 topics</th><th scope="col">4 topics</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Last answer</th><td>0.3808</td><td>0.3827</td><td>0.3852</td><td>0.3879</td></tr>
+          <tr><th scope="row">Student average</th><td>0.2571</td><td>0.2453</td><td>0.2237</td><td>0.2214</td></tr>
+          <tr><th scope="row">LO model</th><td>0.2443</td><td>0.2461</td><td>0.2476</td><td>0.2485</td></tr>
+          <tr><th scope="row">Student + LO, <span class="nowrap">M = 2</span></th><td>0.2236</td><td>0.2218</td><td>0.2179</td><td>0.2185</td></tr>
+          <tr><th scope="row">Student + LO, <span class="nowrap">M = 5</span></th><td>0.2216</td><td>0.2202</td><td>0.2172</td><td>0.2182</td></tr>
+          <tr><th scope="row">Student + LO, <span class="nowrap">M = 10</span></th><td>0.2234</td><td>0.2216</td><td>0.2175</td><td>0.2183</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="l-body"><b>Confidence ratings.</b> About a quarter of the answers came with a confidence rating from 0 to 100. Higher confidence goes with more right answers. Adding a student's earlier ratings to the blend barely helped (0.2213 against 0.2216, with <span class="nowrap">M = 4.5</span> and the ratings worth <span class="nowrap">C = 1.25</span> pretend answers). Peeking at the rating that comes with the same answer helps more (0.2186), but a real system wouldn't have it before the answer, so we don't count it.</p>
+    <figure class="l-body figure reveal" id="fig-confidence">
+      <div class="chart chart--small" id="chart-confidence"></div>
+      <figcaption><span class="fig-num">Figure A1.</span> Share of answers right at each confidence rating, over the 346,428 Eedi answers that had one.</figcaption>
+      <details class="table-view">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Share right by confidence rating">
+          <table>
+            <caption>Share right by confidence rating</caption>
+            <thead><tr><th scope="col">Rating</th><th scope="col">Answers</th><th scope="col">Share right</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">0</th><td>28,733</td><td>33.5%</td></tr>
+              <tr><th scope="row">25</th><td>17,405</td><td>38.8%</td></tr>
+              <tr><th scope="row">50</th><td>53,043</td><td>48.3%</td></tr>
+              <tr><th scope="row">75</th><td>87,778</td><td>64.5%</td></tr>
+              <tr><th scope="row">100</th><td>159,469</td><td>73.3%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+    <p class="l-body"><b>Groups of similar students.</b> On 100 random students, we measured how often two students got the same result on the questions they both answered (average similarity 0.561). Clustering them into 4 groups with k-means mostly separated ability levels. The share right in each group was 0.74, 0.32, 0.57 and 0.44.</p>
+
+    <h3 class="l-body">C. How the numbers on this page were made</h3>
+    <p class="l-body">Every result outside <a href="#further">Pushing further</a> comes from a full run of the project notebook. The interactive figures use extra summaries of the public Eedi files (question difficulty, the sweeps over M and Q, per-student differences, and student 3920's answers), recomputed by <code>scripts/compute_eedi_extras.py</code>. That script copies the notebook's model code and stops unless every Brier score and t value matches the notebook. The numbers in <a href="#further">Pushing further</a> come from the separate best-model search, copied from its summary file by <code>scripts/build_best_model_json.py</code>. Python course numbers are copied from summary tables only. No row of the Python course data appears on this page.</p>
+
+    <h3 class="l-body">D. Data</h3>
+    <p class="l-body">The Eedi data comes from the NeurIPS 2020 Education Challenge <a class="cite" href="#ref-wang">(Wang et al., 2020)</a> and is shared under the <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a> license. Student ids in it are anonymous numbers. The Python course data belongs to Dr. Bogart's course and stays private.</p>
+  </section>
+
+  <!-- ============ Downloads, references, thanks ============ -->
+  <section class="grid chapter backmatter" id="downloads" tabindex="-1">
+    <h2 class="l-body" id="downloads-title">Downloads</h2>
+    <div class="downloads l-page">
+      <a class="download" href="files/poster.pdf">
+        <picture>
+          <source srcset="img/poster-preview.webp" type="image/webp" width="868" height="558">
+          <img src="img/poster-preview.jpg" width="868" height="558" loading="lazy" decoding="async" alt="">
+        </picture>
+        <span class="download__text"><b>Poster</b> <span>PDF, 42 &times; 27 inches, 0.5 MB</span></span>
+      </a>
+      <a class="download" href="files/report.pdf" id="report-link" hidden data-ready="true">
+        <picture>
+          <source srcset="img/report-preview.webp" type="image/webp" width="868" height="558">
+          <img src="img/report-preview.jpg" width="868" height="558" loading="lazy" decoding="async" alt="">
+        </picture>
+        <span class="download__text"><b>Report</b> <span>PDF, 4 pages, 0.3 MB</span></span>
+      </a>
+      <div class="download download--text">
+        <span class="download__text"><b>Code</b> <span>The main project notebook and the best-model search code are private and available on request. The three scripts that rebuild this page's numbers are in this site's scripts folder (<a href="scripts/build_results_json.py">build_results_json.py</a>, <a href="scripts/compute_eedi_extras.py">compute_eedi_extras.py</a> and <a href="scripts/build_best_model_json.py">build_best_model_json.py</a>).</span></span>
+      </div>
+    </div>
+
+    <h2 class="l-body" id="references">References</h2>
+    <ol class="references l-body">
+      <li id="ref-brier">Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. <i>Monthly Weather Review, 78</i>(1), 1-3. <a href="https://doi.org/10.1175/1520-0493(1950)078%3C0001:VOFEIT%3E2.0.CO;2">doi:10.1175/1520-0493(1950)078&lt;0001:VOFEIT&gt;2.0.CO;2</a></li>
+      <li id="ref-corbett">Corbett, A. T., &amp; Anderson, J. R. (1995). Knowledge tracing: Modeling the acquisition of procedural knowledge. <i>User Modelling and User-Adapted Interaction, 4</i>(4), 253-278. <a href="https://doi.org/10.1007/BF01099821">doi:10.1007/BF01099821</a></li>
+      <li id="ref-pavlik">Pavlik, P. I., Jr., Cen, H., &amp; Koedinger, K. R. (2009). Performance Factors Analysis - A new alternative to knowledge tracing. In <i>Proceedings of the 14th International Conference on Artificial Intelligence in Education (AIED 2009)</i>, Frontiers in Artificial Intelligence and Applications, Vol. 200, pp. 531-538. IOS Press. <a href="https://doi.org/10.3233/978-1-60750-028-5-531">doi:10.3233/978-1-60750-028-5-531</a></li>
+      <li id="ref-pelanek">Pel&aacute;nek, R. (2017). Bayesian knowledge tracing, logistic models, and beyond: An overview of learner modeling techniques. <i>User Modeling and User-Adapted Interaction, 27</i>(3-5), 313-350. <a href="https://doi.org/10.1007/s11257-017-9193-2">doi:10.1007/s11257-017-9193-2</a></li>
+      <li id="ref-wang">Wang, Z., Lamb, A., Saveliev, E., Cameron, P., Zaykov, Y., Hern&aacute;ndez-Lobato, J. M., Turner, R. E., Baraniuk, R. G., Barton, C., Peyton Jones, S., Woodhead, S., &amp; Zhang, C. (2020). Diagnostic Questions: The NeurIPS 2020 Education Challenge. <i>arXiv:2007.12061</i>. <a href="https://arxiv.org/abs/2007.12061">arxiv.org/abs/2007.12061</a> (later versions are titled "Instructions and Guide for Diagnostic Questions: The NeurIPS 2020 Education Challenge")</li>
+    </ol>
+
+    <h2 class="l-body" id="acknowledgements">Acknowledgements</h2>
+    <p class="l-body">Thank you to Dr. Chris Bogart for advising this independent study, for framing the question, and for sharing the Python course data. Thank you to Eedi and the organizers of the NeurIPS 2020 Education Challenge for releasing their data.</p>
+
+    <h2 class="l-body" id="cite">How to cite</h2>
+    <p class="l-body citation">Kandukoori, A. (2026). <i>Do a Student's Past Answers on a Topic Predict Their Next One?</i> <span class="nowrap">15-591</span> Independent Study, School of Computer Science, Carnegie Mellon University. <span class="nowrap">Advisor - Dr. Chris Bogart</span>. https://aarushkandukoori.github.io/predicting-student-answers/</p>
+  </section>
+
+</article>
+</main>
+
+<footer class="site-footer">
+  <p>Made by Aarush Kandukoori</p>
+</footer>
+
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

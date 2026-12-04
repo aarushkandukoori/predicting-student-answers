@@ -1,0 +1,372 @@
+{
+ "note": "Copied from the notebook's results/ CSV files (full tested run).",
+ "eedi": {
+  "brier": {
+   "Always guess the share right": 0.2486063468504491,
+   "Student average": 0.25705100767883654,
+   "LO model": 0.24426856196440877,
+   "Question model": 0.22672476091794724,
+   "Student + LO": 0.22159787750770923,
+   "PFA": 0.2229414294298609,
+   "BKT": 0.22400481417279308,
+   "Student + Question": 0.20810934534745562,
+   "PFA + Question": 0.20422720956729298,
+   "BKT + Question": 0.204474987255046
+  },
+  "extra": {
+   "Always 50%": 0.25,
+   "Last answer": 0.3808015790535659,
+   "Student + LO, M=2": 0.22363476117274914,
+   "Student + LO, M=5": 0.22162805466134025,
+   "Student + LO, M=10": 0.22344747065165674,
+   "Student + LO + earlier confidence": 0.22127570566081026,
+   "Student + LO + this answer's confidence (peeks)": 0.21858649366783436
+  },
+  "pct_better_than_share": {
+   "Student average": -3.4,
+   "LO model": 1.7,
+   "Question model": 8.8,
+   "Student + LO": 10.9,
+   "PFA": 10.3,
+   "BKT": 9.9,
+   "Student + Question": 16.3,
+   "PFA + Question": 17.9,
+   "BKT + Question": 17.8
+  }
+ },
+ "python_course": {
+  "brier": {
+   "Always guess the share right": 0.11479176561167463,
+   "Student average": 0.15111165246317912,
+   "LO model": 0.11265756144084502,
+   "Question model": 0.10585310239807226,
+   "Student + LO": 0.10499606856292,
+   "PFA": 0.10404865178296788,
+   "BKT": 0.11202953938532276,
+   "Student + Question": 0.09734720672765118,
+   "PFA + Question": 0.09580461976432558,
+   "BKT + Question": 0.0976644286607135
+  },
+  "pct_better_than_share": {
+   "Student average": -31.6,
+   "LO model": 1.9,
+   "Question model": 7.8,
+   "Student + LO": 8.5,
+   "PFA": 9.4,
+   "BKT": 2.4,
+   "Student + Question": 15.2,
+   "PFA + Question": 16.5,
+   "BKT + Question": 14.9
+  },
+  "facts": {
+   "answers": 20704,
+   "students": 589,
+   "questions": 84,
+   "units": 8,
+   "share_right_text": "86.8%",
+   "best_M": 5.5,
+   "best_Q": 7.25,
+   "bkt_edge_units": 6,
+   "bkt_edge_setting": {
+    "start": 0.5,
+    "learn": 0.05,
+    "slip": 0.1,
+    "guess": 0.5
+   }
+  }
+ },
+ "significance": {
+  "eedi_vs_paper": [
+   {
+    "comparison": "Student + LO vs PFA",
+    "first_brier": 0.22159787750770923,
+    "second_brier": 0.2229414294298609,
+    "gap": -0.0013435519221516622,
+    "t": -11.813624615030337,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + LO vs BKT",
+    "first_brier": 0.22159787750770923,
+    "second_brier": 0.22400481417279308,
+    "gap": -0.0024069366650838315,
+    "t": -27.65506937525071,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + LO + earlier Conf vs PFA",
+    "first_brier": 0.22127570566081026,
+    "second_brier": 0.2229414294298609,
+    "gap": -0.0016657237690506895,
+    "t": -13.685458714918061,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + LO + earlier Conf vs BKT",
+    "first_brier": 0.22127570566081026,
+    "second_brier": 0.22400481417279308,
+    "gap": -0.0027291085119828585,
+    "t": -28.39979009299308,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + Question vs PFA",
+    "first_brier": 0.20810934534745562,
+    "second_brier": 0.2229414294298609,
+    "gap": -0.014832084082405267,
+    "t": -80.90842823264664,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + Question vs BKT",
+    "first_brier": 0.20810934534745562,
+    "second_brier": 0.22400481417279308,
+    "gap": -0.015895468825337437,
+    "t": -67.8562580862055,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + Question vs Student + LO",
+    "first_brier": 0.20810934534745562,
+    "second_brier": 0.22159787750770923,
+    "gap": -0.013488532160253605,
+    "t": -58.22531394988553,
+    "p": "< 0.001"
+   }
+  ],
+  "eedi_combined": [
+   {
+    "comparison": "PFA + Question vs PFA",
+    "first_brier": 0.20422720956729298,
+    "second_brier": 0.2229414294298609,
+    "gap": -0.018714219862567927,
+    "t": -60.35401757195271,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "PFA + Question vs Question model",
+    "first_brier": 0.20422720956729298,
+    "second_brier": 0.22672476091794724,
+    "gap": -0.02249755135065428,
+    "t": -35.881713905015886,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "PFA + Question vs Student + Question",
+    "first_brier": 0.20422720956729298,
+    "second_brier": 0.20810934534745562,
+    "gap": -0.0038821357801626603,
+    "t": -25.015388963217283,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "PFA + Question vs Student + LO",
+    "first_brier": 0.20422720956729298,
+    "second_brier": 0.22159787750770923,
+    "gap": -0.017370667940416265,
+    "t": -46.69626276813947,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs BKT",
+    "first_brier": 0.204474987255046,
+    "second_brier": 0.22400481417279308,
+    "gap": -0.019529826917747087,
+    "t": -59.68481086662681,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs Question model",
+    "first_brier": 0.204474987255046,
+    "second_brier": 0.22672476091794724,
+    "gap": -0.02224977366290127,
+    "t": -35.32151029484258,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs Student + Question",
+    "first_brier": 0.204474987255046,
+    "second_brier": 0.20810934534745562,
+    "gap": -0.003634358092409652,
+    "t": -26.762877595627117,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs Student + LO",
+    "first_brier": 0.204474987255046,
+    "second_brier": 0.22159787750770923,
+    "gap": -0.017122890252663257,
+    "t": -49.95220855315344,
+    "p": "< 0.001"
+   }
+  ],
+  "python_course": [
+   {
+    "comparison": "Student + LO vs PFA",
+    "first_brier": 0.10499606856292,
+    "second_brier": 0.10404865178296788,
+    "gap": 0.0009474167799521401,
+    "t": 2.303448424584949,
+    "p": "0.022"
+   },
+   {
+    "comparison": "Student + LO vs BKT",
+    "first_brier": 0.10499606856292,
+    "second_brier": 0.11202953938532276,
+    "gap": -0.0070334708224027475,
+    "t": -12.318424796558824,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "Student + Question vs Student + LO",
+    "first_brier": 0.09734720672765118,
+    "second_brier": 0.10499606856292,
+    "gap": -0.007648861835268835,
+    "t": -11.80678935177499,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "PFA + Question vs PFA",
+    "first_brier": 0.09580461976432558,
+    "second_brier": 0.10404865178296788,
+    "gap": -0.008244032018642291,
+    "t": -11.26976550134614,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs BKT",
+    "first_brier": 0.0976644286607135,
+    "second_brier": 0.11202953938532276,
+    "gap": -0.014365110724609274,
+    "t": -12.270199738491621,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "PFA + Question vs Student + Question",
+    "first_brier": 0.09580461976432558,
+    "second_brier": 0.09734720672765118,
+    "gap": -0.0015425869633255958,
+    "t": -3.636799202817958,
+    "p": "< 0.001"
+   },
+   {
+    "comparison": "BKT + Question vs Student + Question",
+    "first_brier": 0.0976644286607135,
+    "second_brier": 0.09734720672765118,
+    "gap": 0.0003172219330623076,
+    "t": 0.5439999090446096,
+    "p": "0.587"
+   }
+  ]
+ },
+ "lo_levels": {
+  "columns": [
+   "Most specific LO (53 topics)",
+   "Second-to-last LO (35 topics)",
+   "Third-to-last LO (7 topics)",
+   "Fourth-to-last LO (4 topics)"
+  ],
+  "rows": [
+   [
+    "Always 50%",
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   [
+    "Last answer",
+    0.3808015790535659,
+    0.3826588238314577,
+    0.3852437520204639,
+    0.3879014078701002
+   ],
+   [
+    "Student average",
+    0.25705100767883654,
+    0.2453258929357752,
+    0.2236751401042435,
+    0.22137174756494976
+   ],
+   [
+    "LO model",
+    0.24426856196440877,
+    0.24612656245699646,
+    0.24764609901657564,
+    0.24847419288871686
+   ],
+   [
+    "Student + LO, M=2",
+    0.22363476117274914,
+    0.22177767099185214,
+    0.21788402192836664,
+    0.21854872037909456
+   ],
+   [
+    "Student + LO, M=5",
+    0.22162805466134025,
+    0.2202293791138854,
+    0.21720265856882112,
+    0.21821567736178343
+   ],
+   [
+    "Student + LO, M=10",
+    0.22344747065165674,
+    0.22158114649966687,
+    0.21749220038727946,
+    0.21827721615261442
+   ]
+  ]
+ },
+ "confidence": {
+  "blend_with_rating": [
+   [
+    "C=0",
+    0.22162805466134025,
+    0.21839267900657305
+   ],
+   [
+    "C=1",
+    0.2200499502335883,
+    0.21209385904666173
+   ],
+   [
+    "C=2",
+    0.21922046360961275,
+    0.20878305982976844
+   ],
+   [
+    "C=5",
+    0.21861275271208527,
+    0.20635745258611202
+   ],
+   [
+    "Confidence only",
+    null,
+    0.26273623234842447
+   ]
+  ],
+  "share_right_by_rating": [
+   [
+    0.0,
+    0.33466745553892735
+   ],
+   [
+    25.0,
+    0.38753231829933926
+   ],
+   [
+    50.0,
+    0.4834568180532775
+   ],
+   [
+    75.0,
+    0.6451274806899223
+   ],
+   [
+    100.0,
+    0.7327317535069512
+   ]
+  ]
+ }
+}
